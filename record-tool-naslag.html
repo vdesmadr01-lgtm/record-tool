@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>record_tool.sh — Naslagwerk terminalopname</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F7F5EF;
+  --ink:#1C1B19;
+  --ink-soft:#5B584F;
+  --term-bg:#15170F;
+  --term-border:#2B2E22;
+  --prompt-green:#4F9D69;
+  --prompt-green-bright:#7FC796;
+  --amber:#C77D34;
+  --rule:#DFDACB;
+  --card:#FFFFFF;
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:'IBM Plex Sans',system-ui,sans-serif;
+  line-height:1.65;
+}
+::selection{background:var(--prompt-green);color:#fff;}
+
+h1,h2,h3,h4,.mono{
+  font-family:'JetBrains Mono',monospace;
+}
+
+/* ---------- Header / hero ---------- */
+.hero{
+  background:var(--term-bg);
+  color:#EDEBE0;
+  border-bottom:4px solid var(--prompt-green);
+  position:relative;
+  overflow:hidden;
+}
+.hero::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  background-image:repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 3px);
+  pointer-events:none;
+}
+.hero-inner{position:relative;z-index:1;padding:4.5rem 0 3.5rem;}
+.hero .eyebrow{
+  color:var(--prompt-green-bright);
+  font-size:.85rem;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  font-weight:700;
+}
+.hero h1{
+  font-weight:800;
+  font-size:clamp(1.9rem,4vw,3rem);
+  margin:.5rem 0 1rem;
+  color:#fff;
+}
+.hero p.lead{
+  color:#C7C4B6;
+  max-width:640px;
+  font-family:'IBM Plex Sans',sans-serif;
+}
+.hero-prompt{
+  font-family:'JetBrains Mono',monospace;
+  font-size:1.05rem;
+  color:var(--prompt-green-bright);
+}
+.hero-prompt .cursor{
+  display:inline-block;
+  width:9px;height:1.1em;
+  background:var(--prompt-green-bright);
+  margin-left:2px;
+  vertical-align:text-bottom;
+  animation:blink 1.1s steps(1) infinite;
+}
+@keyframes blink{50%{opacity:0;}}
+
+/* ---------- Sticky reference nav ---------- */
+.toc-card{
+  background:var(--card);
+  border:1px solid var(--rule);
+  border-radius:.5rem;
+  position:sticky;
+  top:1.5rem;
+}
+.toc-card .toc-title{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.75rem;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--ink-soft);
+  padding:.9rem 1rem .5rem;
+}
+.toc-card a{
+  display:block;
+  padding:.5rem 1rem;
+  color:var(--ink);
+  text-decoration:none;
+  font-size:.92rem;
+  border-left:3px solid transparent;
+}
+.toc-card a:hover{
+  background:#F0EEE3;
+  border-left-color:var(--amber);
+}
+.toc-card a .num{
+  font-family:'JetBrains Mono',monospace;
+  color:var(--prompt-green);
+  margin-right:.4rem;
+  font-weight:700;
+}
+
+/* ---------- Sections ---------- */
+section.step{
+  padding-top:2.75rem;
+  margin-top:-1rem;
+}
+.step-heading{
+  display:flex;
+  align-items:baseline;
+  gap:.9rem;
+  margin-bottom:.85rem;
+  border-bottom:2px solid var(--rule);
+  padding-bottom:.6rem;
+}
+.step-heading .idx{
+  font-family:'JetBrains Mono',monospace;
+  font-weight:800;
+  font-size:1.6rem;
+  color:var(--prompt-green);
+  min-width:2.2ch;
+}
+.step-heading h2{
+  font-size:1.4rem;
+  font-weight:700;
+  margin:0;
+}
+.step-heading .tag{
+  margin-left:auto;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.7rem;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  background:#EFEAD8;
+  color:var(--ink-soft);
+  padding:.25rem .55rem;
+  border-radius:.3rem;
+  white-space:nowrap;
+}
+
+/* ---------- Terminal window (signature element) ---------- */
+.terminal{
+  background:var(--term-bg);
+  border:1px solid var(--term-border);
+  border-radius:.6rem;
+  overflow:hidden;
+  box-shadow:0 8px 24px -12px rgba(0,0,0,.35);
+  margin:1rem 0 1.25rem;
+}
+.terminal-bar{
+  display:flex;
+  align-items:center;
+  gap:.4rem;
+  padding:.55rem .75rem;
+  background:#1D1F16;
+  border-bottom:1px solid var(--term-border);
+}
+.terminal-bar .dot{width:.6rem;height:.6rem;border-radius:50%;}
+.dot.red{background:#D9645B;}
+.dot.yellow{background:#E0B04F;}
+.dot.green{background:#5FAE72;}
+.terminal-bar .fname{
+  margin-left:.6rem;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.72rem;
+  color:#8B8A7C;
+}
+.terminal pre{
+  margin:0;
+  padding:1rem 1.15rem;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.86rem;
+  color:#E7E4D6;
+  overflow-x:auto;
+  white-space:pre-wrap;
+  word-break:break-word;
+}
+.terminal .c-prompt{color:var(--prompt-green-bright);}
+.terminal .c-comment{color:#7C7A6C;}
+.terminal .c-out{color:#B9B6A6;}
+
+/* ---------- Content blocks ---------- */
+.note{
+  border-left:4px solid var(--amber);
+  background:#FBF1E4;
+  padding:.9rem 1.1rem;
+  border-radius:.3rem;
+  margin:1rem 0;
+  font-size:.95rem;
+}
+.note strong.label{
+  display:block;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.72rem;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  color:var(--amber);
+  margin-bottom:.25rem;
+}
+.mini-card{
+  background:var(--card);
+  border:1px solid var(--rule);
+  border-radius:.5rem;
+  padding:1.1rem 1.2rem;
+  height:100%;
+}
+.mini-card .mono-label{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.78rem;
+  color:var(--prompt-green);
+  font-weight:700;
+  letter-spacing:.03em;
+}
+code.inline{
+  font-family:'JetBrains Mono',monospace;
+  background:#EFEAD8;
+  padding:.1rem .4rem;
+  border-radius:.25rem;
+  font-size:.88em;
+  color:#3A3527;
+}
+
+/* ---------- Cheatsheet table ---------- */
+.cheat-table{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.88rem;
+}
+.cheat-table th{
+  background:var(--term-bg);
+  color:#EDEBE0;
+  font-weight:600;
+  font-size:.75rem;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+}
+.cheat-table td{vertical-align:middle;}
+
+footer{
+  border-top:1px solid var(--rule);
+  padding:2rem 0;
+  color:var(--ink-soft);
+  font-size:.85rem;
+}
+h2, h3{color:var(--ink);}
+a{color:var(--prompt-green);}
+a:hover{color:var(--amber);}
+
+@media (max-width:991px){
+  .toc-card{position:static;margin-bottom:2rem;}
+}
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="container hero-inner">
+    <div class="eyebrow">Sysadmin naslagwerk · Linux</div>
+    <h1>record_tool.sh</h1>
+    <p class="lead">Een terminalsessie feilloos vastleggen met <code class="inline" style="background:transparent;color:#C7C4B6;border:1px solid #3A3D2E;">asciinema</code> — van lokaal scriptje tot systeemwijd commando <code class="inline" style="background:transparent;color:#C7C4B6;border:1px solid #3A3D2E;">record</code>.</p>
+    <div class="hero-prompt">$ record<span class="cursor"></span></div>
+  </div>
+</header>
+
+<div class="container my-5">
+  <div class="row g-5">
+
+    <!-- TOC -->
+    <aside class="col-lg-3">
+      <nav class="toc-card">
+        <div class="toc-title">Op deze pagina</div>
+        <a href="#intro"><span class="num">·</span>Wat doet dit script</a>
+        <a href="#voorbereiding"><span class="num">1</span>Voorbereiding</a>
+        <a href="#manueel"><span class="num">2</span>Manueel opnemen</a>
+        <a href="#afspelen"><span class="num">3</span>Afspelen &amp; delen</a>
+        <a href="#systeemwijd"><span class="num">4</span>Systeemwijd instellen</a>
+        <a href="#cheatsheet"><span class="num">✓</span>Cheatsheet</a>
+      </nav>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="col-lg-9">
+
+      <!-- INTRO -->
+      <section id="intro" class="step">
+        <div class="step-heading">
+          <span class="idx">·</span>
+          <h2>Wat doet dit script</h2>
+          <span class="tag">Context</span>
+        </div>
+        <p><strong>record_tool.sh</strong> is een klein wrapper-script rond <code class="inline">asciinema</code> dat automatisch een terminalsessie opneemt en wegschrijft naar een vaste opslagmap, met een naam op basis van datum en tijd. Handig bij <strong>debugging</strong>, maar ook bij het delen van werk op een <strong>headless server</strong> waar je enkel over sftp-chroot toegang beschikt: je speelt de opname lokaal af en neemt dát scherm op (bv. met SimpleScreenRecorder onder Linux Mint).</p>
+        <div class="row g-3 mt-1">
+          <div class="col-md-6">
+            <div class="mini-card">
+              <div class="mono-label">Opslagmap</div>
+              <p class="mb-0 mt-2"><code class="inline">/opt/store_screen</code></p>
+              <p class="mb-0 text-body-secondary small">Doel: bewaren van alle .cast-opnames</p>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="mini-card">
+              <div class="mono-label">Bestandsnaam-patroon</div>
+              <p class="mb-0 mt-2"><code class="inline">shell_sessie_&lt;datum&gt;_&lt;tijd&gt;.cast</code></p>
+              <p class="mb-0 text-body-secondary small">Bv. <code class="inline">shell_sessie_20260813_022010.cast</code></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <hr class="my-5" style="border-color:var(--rule);">
+
+      <!-- STAP 1: VOORBEREIDING -->
+      <section id="voorbereiding" class="step">
+        <div class="step-heading">
+          <span class="idx">1</span>
+          <h2>Voorbereiding</h2>
+          <span class="tag">Eenmalig</span>
+        </div>
+        <p>Drie zaken moeten in orde zijn voordat het script bruikbaar is: een opslagmap, een uitvoerbaar script, en de <code class="inline">asciinema</code>-tool zelf.</p>
+
+        <h3 class="h5 mt-4">1a — Opslagmap aanmaken</h3>
+        <p>Het script verwijst in dit geval naar <code class="inline">/opt/store_screen</code> als bestemming voor de opgenomen sessies.</p>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="fname">terminal — voorbereiding</span>
+          </div>
+          <pre><span class="c-prompt">$</span> sudo mkdir -p /opt/store_screen
+<span class="c-comment"># map waarin alle .cast-bestanden terechtkomen</span></pre>
+        </div>
+
+        <h3 class="h5 mt-4">1b — Script plaatsen en uitvoerbaar maken</h3>
+        <p>Het script krijgt een vaste plaats op <code class="inline">/opt/scripts/</code> en moet uitvoeringsrechten krijgen.</p>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="fname">terminal — voorbereiding</span>
+          </div>
+          <pre><span class="c-prompt">$</span> chmod +x /opt/scripts/record_shell.sh
+<span class="c-comment"># maakt het script uitvoerbaar (executable bit)</span></pre>
+        </div>
+
+        <h3 class="h5 mt-4">1c — asciinema installeren</h3>
+        <p>Het opnamemechanisme zelf steunt op de tool <code class="inline">asciinema</code>, beschikbaar via de standaard package manager.</p>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="fname">terminal — voorbereiding</span>
+          </div>
+          <pre><span class="c-prompt">$</span> sudo apt update
+<span class="c-prompt">$</span> sudo apt install asciinema -y</pre>
+        </div>
+
+        <div class="note">
+          <strong class="label"><i class="fa-solid fa-lightbulb me-1"></i>Waarom dit scenario nuttig is</strong>
+          Op een headless server met enkel sftp-chroot toegang heb je geen grafische omgeving. Een .cast-opname is tekstgebaseerd en klein van omvang, en kan dus probleemloos gedownload en lokaal afgespeeld worden — bijvoorbeeld om het afspelen op zijn beurt op te nemen met een schermrecorder zoals SimpleScreenRecorder.
+        </div>
+      </section>
+
+      <hr class="my-5" style="border-color:var(--rule);">
+
+      <!-- STAP 2: MANUEEL OPNEMEN -->
+      <section id="manueel" class="step">
+        <div class="step-heading">
+          <span class="idx">2</span>
+          <h2>Manueel een opname starten</h2>
+          <span class="tag">Gebruik</span>
+        </div>
+        <p>Zonder het script kun je <code class="inline">asciinema</code> ook rechtstreeks aanspreken. Dit is de basis waarop het script voortbouwt.</p>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="fname">terminal — opname</span>
+          </div>
+          <pre><span class="c-prompt">$</span> asciinema rec ~/mijn_sessie.cast
+<span class="c-out">asciinema: recording asciicast to ~/mijn_sessie.cast
+asciinema: press &lt;ctrl-d&gt; or type "exit" when done</span>
+
+<span class="c-comment"># ... alles wat je nu typt en uitvoert wordt vastgelegd ...</span>
+
+<span class="c-prompt">$</span> exit
+<span class="c-out">asciinema: recording finished
+asciinema: asciicast saved to ~/mijn_sessie.cast</span></pre>
+        </div>
+        <p class="mb-0">Zodra je klaar bent, typ je simpelweg <code class="inline">exit</code> of druk je op <code class="inline">Ctrl + D</code>. De opname stopt en wordt opgeslagen in je homemap.</p>
+      </section>
+
+      <hr class="my-5" style="border-color:var(--rule);">
+
+      <!-- STAP 3: AFSPELEN -->
+      <section id="afspelen" class="step">
+        <div class="step-heading">
+          <span class="idx">3</span>
+          <h2>Afspelen &amp; delen</h2>
+          <span class="tag">Gebruik</span>
+        </div>
+        <p>Een opgeslagen sessie speel je terug met <code class="inline">asciinema play</code>, gevolgd door het pad naar het .cast-bestand.</p>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="fname">terminal — afspelen</span>
+          </div>
+          <pre><span class="c-prompt">$</span> asciinema play /opt/store_mp4/jouw_bestand.cast
+<span class="c-comment"># afhankelijk van de bestandsgrootte kan het even duren
+# voor de opname effectief begint af te spelen</span></pre>
+        </div>
+        <div class="note">
+          <strong class="label"><i class="fa-solid fa-share-nodes me-1"></i>Delen zonder grafische toegang</strong>
+          Werk je op een headless server met enkel sftp-chroot toegang? Download het .cast-bestand naar een lokale machine, speel het daar af met <code class="inline">asciinema play</code>, en neem dát scherm op met een tool als SimpleScreenRecorder — zo deel je een volledige terminalsessie met iemand zonder rechtstreekse toegang tot de server.
+        </div>
+      </section>
+
+      <hr class="my-5" style="border-color:var(--rule);">
+
+      <!-- STAP 4: SYSTEEMWIJD -->
+      <section id="systeemwijd" class="step">
+        <div class="step-heading">
+          <span class="idx">4</span>
+          <h2>Systeemwijd beschikbaar maken</h2>
+          <span class="tag">Optioneel, aanbevolen</span>
+        </div>
+        <p>Om vanuit eender welke terminal enkel <code class="inline">record</code> te moeten typen, koppel je het script aan een map die standaard in het <code class="inline">PATH</code> van Linux staat, zoals <code class="inline">/usr/local/bin</code>.</p>
+
+        <h3 class="h5 mt-4">4a — Script kopiëren naar /usr/local/bin/record</h3>
+        <p>Geef het script een globale naam zónder <code class="inline">.sh</code>-extensie en plaats het in de systeemmap voor uitvoerbare programma's.</p>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="fname">terminal — systeemwijd installeren</span>
+          </div>
+          <pre><span class="c-prompt">$</span> sudo cp /opt/scripts/record_shell.sh /usr/local/bin/record
+<span class="c-prompt">$</span> sudo chmod +x /usr/local/bin/record</pre>
+        </div>
+
+        <h3 class="h5 mt-4">4b — Systeemwijd gebruiken</h3>
+        <p>Omdat <code class="inline">/usr/local/bin</code> standaard door elke Linux-omgeving wordt doorzocht, volstaat het om vanaf eender welke locatie te typen:</p>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="fname">terminal — overal beschikbaar</span>
+          </div>
+          <pre><span class="c-prompt">$</span> record
+<span class="c-out">asciinema: recording asciicast to /opt/store_screen/shell_sessie_20260813_022010.cast</span>
+
+<span class="c-comment"># ... werk zoals gewoonlijk ...</span>
+
+<span class="c-prompt">$</span> exit
+<span class="c-out">asciinema: recording finished</span></pre>
+        </div>
+        <p class="mb-0">De opname start meteen, en zodra je klaar bent typ je opnieuw <code class="inline">exit</code> (of <code class="inline">Ctrl + D</code>) om te stoppen en op te slaan.</p>
+      </section>
+
+      <hr class="my-5" style="border-color:var(--rule);">
+
+      <!-- CHEATSHEET -->
+      <section id="cheatsheet" class="step">
+        <div class="step-heading">
+          <span class="idx">✓</span>
+          <h2>Cheatsheet</h2>
+          <span class="tag">Snel overzicht</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-bordered cheat-table align-middle">
+            <thead>
+              <tr>
+                <th>Commando</th>
+                <th>Wat het doet</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code class="inline">sudo mkdir -p /opt/store_screen</code></td>
+                <td>Maakt de map aan waar opnames worden bewaard.</td>
+              </tr>
+              <tr>
+                <td><code class="inline">chmod +x /opt/scripts/record_shell.sh</code></td>
+                <td>Maakt het script uitvoerbaar.</td>
+              </tr>
+              <tr>
+                <td><code class="inline">sudo apt install asciinema -y</code></td>
+                <td>Installeert de onderliggende opnametool.</td>
+              </tr>
+              <tr>
+                <td><code class="inline">asciinema rec ~/mijn_sessie.cast</code></td>
+                <td>Start een manuele opname naar een specifiek bestand.</td>
+              </tr>
+              <tr>
+                <td><code class="inline">exit</code> / <code class="inline">Ctrl + D</code></td>
+                <td>Stopt de lopende opname en slaat ze op.</td>
+              </tr>
+              <tr>
+                <td><code class="inline">asciinema play &lt;bestand&gt;.cast</code></td>
+                <td>Speelt een opgeslagen .cast-bestand terug.</td>
+              </tr>
+              <tr>
+                <td><code class="inline">sudo cp record_shell.sh /usr/local/bin/record</code></td>
+                <td>Maakt het commando <code class="inline">record</code> systeemwijd beschikbaar.</td>
+              </tr>
+              <tr>
+                <td><code class="inline">record</code></td>
+                <td>Start vanaf eender welke map meteen een opname.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<footer class="text-center">
+  <div class="container">
+    <span class="mono">record_tool.sh</span> — persoonlijk naslagwerk, opgesteld op basis van eigen notities.
+  </div>
+</footer>
+
+</body>
+</html>
